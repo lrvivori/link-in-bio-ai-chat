@@ -4,31 +4,55 @@ import { type ChatMessage as DBChatMessage } from "@shared/schema";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SendHorizontal, Sparkles } from "lucide-react";
+import { SendHorizontal, Sparkles, Bot } from "lucide-react";
 import { ChatMessageBubble } from "@/components/chat-message";
 import { TypingIndicator } from "@/components/typing-indicator";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { SiOpenai, SiAnthropic } from "react-icons/si";
 
 // Frontend message type without conversationId
 type ChatMessage = Omit<DBChatMessage, "conversationId">;
 
-// Generate or retrieve session ID from localStorage
-function getSessionId(): string {
-  let sessionId = localStorage.getItem("chatSessionId");
+// AI Provider types
+type AIProvider = "openai" | "anthropic";
+
+// Generate or retrieve session ID from localStorage with provider-specific key
+function getSessionId(provider: AIProvider): string {
+  const storageKey = `chatSessionId_${provider}`;
+  let sessionId = localStorage.getItem(storageKey);
   if (!sessionId) {
     sessionId = `session_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-    localStorage.setItem("chatSessionId", sessionId);
+    localStorage.setItem(storageKey, sessionId);
   }
   return sessionId;
 }
 
+// Get or set provider preference
+function getStoredProvider(): AIProvider {
+  const stored = localStorage.getItem("aiProvider");
+  return (stored === "anthropic" || stored === "openai") ? stored : "openai";
+}
+
+function setStoredProvider(provider: AIProvider) {
+  localStorage.setItem("aiProvider", provider);
+}
+
 export function ChatSection() {
+  const [provider, setProvider] = useState<AIProvider>(getStoredProvider());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
-  const [sessionId] = useState(getSessionId());
+  const [sessionId, setSessionId] = useState(getSessionId(provider));
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+  
+  // Handle provider change
+  const handleProviderChange = (newProvider: AIProvider) => {
+    setProvider(newProvider);
+    setStoredProvider(newProvider);
+    setSessionId(getSessionId(newProvider));
+    setMessages([]); // Clear messages when switching providers
+  };
 
   // Load previous conversation on mount
   const { data: conversationData } = useQuery({
@@ -58,7 +82,8 @@ export function ChatSection() {
     mutationFn: async (conversationHistory: ChatMessage[]) => {
       const response = await apiRequest("POST", "/api/chat", { 
         messages: conversationHistory,
-        sessionId 
+        sessionId,
+        provider
       });
       const data = await response.json();
       return data;
@@ -104,11 +129,37 @@ export function ChatSection() {
     <Card className="rounded-3xl border-2 p-6 md:p-8 shadow-sm" data-testid="section-chat">
       {/* Chat Header */}
       <div className="mb-6 pb-6 border-b">
-        <div className="flex items-center gap-3 mb-2">
-          <Sparkles className="w-6 h-6 text-primary" />
-          <h2 className="text-2xl font-bold" data-testid="text-chat-title">
-            Ask me anything
-          </h2>
+        <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
+          <div className="flex items-center gap-3">
+            <Sparkles className="w-6 h-6 text-primary" />
+            <h2 className="text-2xl font-bold" data-testid="text-chat-title">
+              Ask me anything
+            </h2>
+          </div>
+          
+          {/* AI Provider Toggle */}
+          <div className="flex items-center gap-2">
+            <Button
+              variant={provider === "openai" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleProviderChange("openai")}
+              className="gap-2"
+              data-testid="button-provider-openai"
+            >
+              <SiOpenai className="w-4 h-4" />
+              <span>OpenAI</span>
+            </Button>
+            <Button
+              variant={provider === "anthropic" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleProviderChange("anthropic")}
+              className="gap-2"
+              data-testid="button-provider-anthropic"
+            >
+              <SiAnthropic className="w-4 h-4" />
+              <span>Claude</span>
+            </Button>
+          </div>
         </div>
         <p className="text-sm text-muted-foreground leading-relaxed" data-testid="text-chat-subtitle">
           Chat with AI to learn more about me, my links, or anything else you'd like to know.
