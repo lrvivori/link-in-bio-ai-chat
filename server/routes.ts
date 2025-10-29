@@ -1,23 +1,16 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { readFile } from "fs/promises";
-import { join } from "path";
-import { z } from "zod";
-import { linkSchema } from "@shared/schema";
+import { db } from "./db";
+import { links } from "@shared/schema";
+import { asc } from "drizzle-orm";
 import { getChatResponse } from "./openai";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // GET /api/links - Fetch all links from links.json
+  // GET /api/links - Fetch all links from database
   app.get("/api/links", async (req, res) => {
     try {
-      const linksPath = join(process.cwd(), "links.json");
-      const linksData = await readFile(linksPath, "utf-8");
-      const links = JSON.parse(linksData);
-      
-      // Validate links against schema
-      const validatedLinks = z.array(linkSchema).parse(links);
-      
-      res.json(validatedLinks);
+      const allLinks = await db.select().from(links).orderBy(asc(links.order));
+      res.json(allLinks);
     } catch (error) {
       console.error("Error reading links:", error);
       res.status(500).json({ error: "Failed to load links" });
