@@ -1,0 +1,112 @@
+import { useState, useRef, useEffect } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { type ChatMessage } from "@shared/schema";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { SendHorizontal, Sparkles } from "lucide-react";
+import { ChatMessageBubble } from "@/components/chat-message";
+import { TypingIndicator } from "@/components/typing-indicator";
+import { apiRequest } from "@/lib/queryClient";
+
+export function ChatSection() {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const chatMutation = useMutation({
+    mutationFn: async (message: string) => {
+      const response = await apiRequest("POST", "/api/chat", { message });
+      return response;
+    },
+    onSuccess: (data: { reply: string }) => {
+      const assistantMessage: ChatMessage = {
+        id: Date.now().toString(),
+        role: "assistant",
+        content: data.reply,
+        timestamp: Date.now(),
+      };
+      setMessages((prev) => [...prev, assistantMessage]);
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!input.trim() || chatMutation.isPending) return;
+
+    const userMessage: ChatMessage = {
+      id: Date.now().toString(),
+      role: "user",
+      content: input.trim(),
+      timestamp: Date.now(),
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    chatMutation.mutate(input.trim());
+    setInput("");
+  };
+
+  return (
+    <Card className="rounded-3xl border-2 p-6 md:p-8 shadow-sm" data-testid="section-chat">
+      {/* Chat Header */}
+      <div className="mb-6 pb-6 border-b">
+        <div className="flex items-center gap-3 mb-2">
+          <Sparkles className="w-6 h-6 text-primary" />
+          <h2 className="text-2xl font-bold" data-testid="text-chat-title">
+            Ask me anything
+          </h2>
+        </div>
+        <p className="text-sm text-muted-foreground leading-relaxed" data-testid="text-chat-subtitle">
+          Chat with AI to learn more about me, my links, or anything else you'd like to know.
+        </p>
+      </div>
+
+      {/* Messages Display */}
+      <div className="max-h-96 overflow-y-auto mb-6 space-y-4" data-testid="chat-messages-container">
+        {messages.length === 0 && (
+          <div className="text-center py-12 text-muted-foreground" data-testid="text-no-messages">
+            <Sparkles className="w-12 h-12 mx-auto mb-4 opacity-50" />
+            <p className="text-sm">Start a conversation to get to know me better!</p>
+          </div>
+        )}
+        
+        {messages.map((message) => (
+          <ChatMessageBubble key={message.id} message={message} />
+        ))}
+        
+        {chatMutation.isPending && <TypingIndicator />}
+        
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Input Area */}
+      <form onSubmit={handleSubmit} className="relative">
+        <Input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Type your message..."
+          className="pr-12 py-3 px-5 rounded-full border-2 text-base focus-visible:ring-2 focus-visible:ring-offset-2"
+          disabled={chatMutation.isPending}
+          data-testid="input-chat-message"
+        />
+        <Button
+          type="submit"
+          size="icon"
+          className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full h-9 w-9"
+          disabled={!input.trim() || chatMutation.isPending}
+          data-testid="button-send-message"
+        >
+          <SendHorizontal className="w-4 h-4" />
+        </Button>
+      </form>
+    </Card>
+  );
+}
