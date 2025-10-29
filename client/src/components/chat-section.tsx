@@ -8,11 +8,13 @@ import { SendHorizontal, Sparkles } from "lucide-react";
 import { ChatMessageBubble } from "@/components/chat-message";
 import { TypingIndicator } from "@/components/typing-indicator";
 import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export function ChatSection() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -23,9 +25,12 @@ export function ChatSection() {
   }, [messages]);
 
   const chatMutation = useMutation({
-    mutationFn: async (message: string) => {
-      const response = await apiRequest("POST", "/api/chat", { message });
-      return response;
+    mutationFn: async (conversationHistory: ChatMessage[]) => {
+      const response = await apiRequest("POST", "/api/chat", { 
+        messages: conversationHistory 
+      });
+      const data = await response.json();
+      return data;
     },
     onSuccess: (data: { reply: string }) => {
       const assistantMessage: ChatMessage = {
@@ -35,6 +40,15 @@ export function ChatSection() {
         timestamp: Date.now(),
       };
       setMessages((prev) => [...prev, assistantMessage]);
+    },
+    onError: (error) => {
+      toast({
+        variant: "destructive",
+        title: "Chat Error",
+        description: error instanceof Error ? error.message : "Failed to send message. Please try again.",
+      });
+      // Remove the last user message since it failed
+      setMessages((prev) => prev.slice(0, -1));
     },
   });
 
@@ -49,8 +63,9 @@ export function ChatSection() {
       timestamp: Date.now(),
     };
 
-    setMessages((prev) => [...prev, userMessage]);
-    chatMutation.mutate(input.trim());
+    const updatedMessages = [...messages, userMessage];
+    setMessages(updatedMessages);
+    chatMutation.mutate(updatedMessages);
     setInput("");
   };
 
@@ -100,7 +115,7 @@ export function ChatSection() {
         <Button
           type="submit"
           size="icon"
-          className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full h-9 w-9"
+          className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full"
           disabled={!input.trim() || chatMutation.isPending}
           data-testid="button-send-message"
         >

@@ -3,10 +3,12 @@ import { type Link } from "@shared/schema";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { LinkCard } from "@/components/link-card";
 import { ChatSection } from "@/components/chat-section";
-import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Loader2, AlertCircle, RefreshCw } from "lucide-react";
+import { queryClient } from "@/lib/queryClient";
 
 export default function Home() {
-  const { data: links, isLoading } = useQuery<Link[]>({
+  const { data: links, isLoading, isError, error } = useQuery<Link[]>({
     queryKey: ["/api/links"],
   });
 
@@ -14,6 +16,27 @@ export default function Home() {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2 className="w-8 h-8 animate-spin text-primary" data-testid="loader-page" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4 px-6" data-testid="error-state">
+        <AlertCircle className="w-12 h-12 text-destructive" />
+        <div className="text-center">
+          <h2 className="text-xl font-semibold mb-2">Failed to load links</h2>
+          <p className="text-muted-foreground mb-4">
+            {error instanceof Error ? error.message : "An unexpected error occurred"}
+          </p>
+        </div>
+        <Button
+          onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/links"] })}
+          data-testid="button-retry"
+        >
+          <RefreshCw className="w-4 h-4 mr-2" />
+          Try Again
+        </Button>
       </div>
     );
   }

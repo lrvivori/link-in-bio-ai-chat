@@ -49,7 +49,7 @@ export function ChatMessageBubble({ message }: ChatMessageBubbleProps) {
             "py-3 px-4 break-words",
             isUser
               ? "bg-primary text-primary-foreground rounded-2xl rounded-tr-sm"
-              : "bg-muted text-muted-foreground rounded-2xl rounded-tl-sm"
+              : "bg-muted text-foreground rounded-2xl rounded-tl-sm"
           )}
           data-testid={`text-message-content-${message.role}`}
         >

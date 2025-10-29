@@ -24,16 +24,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // POST /api/chat - Handle chat messages
+  // POST /api/chat - Handle chat messages with conversation history
   app.post("/api/chat", async (req, res) => {
     try {
-      const { message } = req.body;
+      const { messages } = req.body;
       
-      if (!message || typeof message !== "string") {
-        return res.status(400).json({ error: "Message is required" });
+      if (!messages || !Array.isArray(messages)) {
+        return res.status(400).json({ error: "Messages array is required" });
       }
 
-      const reply = await getChatResponse(message);
+      const reply = await getChatResponse(messages);
       
       res.json({ reply });
     } catch (error) {
