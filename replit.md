@@ -1,17 +1,29 @@
-# Link-in-Bio Landing Page with AI Chat
+# Link-in-Bio Landing Page with AI Chat & Analytics
 
-A modern, professional link-in-bio landing page with an integrated AI-powered chat feature. Built with React, Express, and OpenAI.
+A modern, professional link-in-bio landing page with an integrated AI-powered chat feature and comprehensive analytics dashboard. Built with React, Express, PostgreSQL, and OpenAI.
 
 ## Project Overview
 
-This is a single-page web application that serves as a personal link hub similar to Linktree, but with an innovative AI chat interface where visitors can ask questions about you or your links.
+This is a web application that serves as a personal link hub similar to Linktree, but with innovative features including an AI chat assistant with customizable context, conversation persistence, and detailed analytics tracking.
 
 ## Features
 
-- **Professional Landing Page**: Clean, minimal design with profile section and customizable links
-- **Link Cards**: Beautiful cards with smooth hover effects and external link functionality
-- **AI Chat Interface**: Interactive chat powered by OpenAI GPT-5-mini
-- **Conversation History**: Chat maintains context across multiple messages
+### Core Features
+- **Professional Landing Page**: Clean, minimal design with profile section and database-driven links
+- **Link Cards**: Beautiful cards with smooth hover effects and click tracking
+- **AI Chat Interface**: Interactive chat powered by OpenAI GPT-5-mini with customizable context
+- **Conversation Persistence**: Chat sessions saved to database and restored across visits
+- **Custom AI Context**: Personalize the AI assistant with your own information stored in database
+
+### Analytics & Tracking
+- **Link Click Tracking**: Automatic tracking of all link clicks with timestamp, referrer, and user agent data
+- **Chat Analytics**: Track conversation counts, message counts, and engagement metrics
+- **Analytics Dashboard**: Comprehensive dashboard with charts and visualizations using Recharts
+- **Date Range Filtering**: Filter analytics by Last 7 days, Last 30 days, Last 90 days, or All time
+- **Visual Insights**: Bar charts for clicks over time, pie charts for click distribution by link
+
+### Technical Features
+- **Database-Driven**: PostgreSQL database using Drizzle ORM for all data persistence
 - **Error Handling**: Graceful error states with retry functionality
 - **Responsive Design**: Mobile-first design that works beautifully on all devices
 - **Modern UI**: Built with Shadcn UI components and Tailwind CSS
@@ -27,8 +39,9 @@ This is a single-page web application that serves as a personal link hub similar
 
 ### Backend
 - Express.js server
+- PostgreSQL database with Drizzle ORM
 - OpenAI API integration via Replit AI Integrations
-- File-based link storage (links.json)
+- Comprehensive analytics tracking system
 
 ## Project Structure
 
