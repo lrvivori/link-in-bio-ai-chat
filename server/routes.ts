@@ -1,13 +1,46 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { readFile } from "fs/promises";
+import { join } from "path";
+import { z } from "zod";
+import { linkSchema } from "@shared/schema";
+import { getChatResponse } from "./openai";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // GET /api/links - Fetch all links from links.json
+  app.get("/api/links", async (req, res) => {
+    try {
+      const linksPath = join(process.cwd(), "links.json");
+      const linksData = await readFile(linksPath, "utf-8");
+      const links = JSON.parse(linksData);
+      
+      // Validate links against schema
+      const validatedLinks = z.array(linkSchema).parse(links);
+      
+      res.json(validatedLinks);
+    } catch (error) {
+      console.error("Error reading links:", error);
+      res.status(500).json({ error: "Failed to load links" });
+    }
+  });
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // POST /api/chat - Handle chat messages
+  app.post("/api/chat", async (req, res) => {
+    try {
+      const { message } = req.body;
+      
+      if (!message || typeof message !== "string") {
+        return res.status(400).json({ error: "Message is required" });
+      }
+
+      const reply = await getChatResponse(message);
+      
+      res.json({ reply });
+    } catch (error) {
+      console.error("Error in chat endpoint:", error);
+      res.status(500).json({ error: "Failed to process chat message" });
+    }
+  });
 
   const httpServer = createServer(app);
 
