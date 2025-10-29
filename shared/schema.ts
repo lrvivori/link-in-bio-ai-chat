@@ -24,6 +24,7 @@ export const customContext = pgTable("custom_context", {
 export const chatConversations = pgTable("chat_conversations", {
   id: serial("id").primaryKey(),
   sessionId: text("session_id").notNull().unique(),
+  provider: text("provider").notNull().default("openai"), // openai or anthropic
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -93,7 +94,9 @@ export const customContextSchema = createSelectSchema(customContext);
 export const insertCustomContextSchema = createInsertSchema(customContext).omit({ id: true, updatedAt: true });
 
 export const chatConversationSchema = createSelectSchema(chatConversations);
-export const insertChatConversationSchema = createInsertSchema(chatConversations).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertChatConversationSchema = createInsertSchema(chatConversations).omit({ id: true, createdAt: true, updatedAt: true }).extend({
+  provider: z.enum(["openai", "anthropic"]).optional(), // Optional - defaults to "openai" in database
+});
 
 export const chatMessageSchema = createSelectSchema(chatMessages);
 export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({ timestamp: true });
