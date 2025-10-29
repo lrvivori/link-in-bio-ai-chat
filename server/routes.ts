@@ -3,7 +3,9 @@ import { createServer, type Server } from "http";
 import { db } from "./db";
 import { links, customContext, insertCustomContextSchema, chatConversations, chatMessages, insertChatMessageSchema, linkClicks } from "@shared/schema";
 import { asc, eq, desc } from "drizzle-orm";
-import { getChatResponse } from "./openai";
+import { getChatResponse as getOpenAIChatResponse } from "./openai";
+import { getChatResponse as getAnthropicChatResponse } from "./anthropic";
+import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // GET /api/links - Fetch all links from database
@@ -20,13 +22,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/chat - Handle chat messages with conversation history
   app.post("/api/chat", async (req, res) => {
     try {
-      const { messages, sessionId } = req.body;
+      const { messages, sessionId, provider = "openai" } = req.body;
+      
+      // Validate provider
+      const providerSchema = z.enum(["openai", "anthropic"]);
+      const providerResult = providerSchema.safeParse(provider);
+      
+      if (!providerResult.success) {
+        return res.status(400).json({ error: "Invalid provider. Must be 'openai' or 'anthropic'" });
+      }
+      
+      const validatedProvider = providerResult.data;
       
       if (!messages || !Array.isArray(messages)) {
         return res.status(400).json({ error: "Messages array is required" });
       }
 
-      const reply = await getChatResponse(messages);
+      // Route to correct AI provider
+      const reply = validatedProvider === "anthropic" 
+        ? await getAnthropicChatResponse(messages)
+        : await getOpenAIChatResponse(messages);
       
       // Save conversation if sessionId provided
       if (sessionId) {
@@ -37,7 +52,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (!conversation) {
             [conversation] = await db
               .insert(chatConversations)
-              .values({ sessionId })
+              .values({ sessionId, provider: validatedProvider })
               .returning();
           } else {
             // Update conversation timestamp
