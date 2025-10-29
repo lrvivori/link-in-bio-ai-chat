@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { type ChatMessage } from "@shared/schema";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { type ChatMessage as DBChatMessage } from "@shared/schema";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,11 +10,41 @@ import { TypingIndicator } from "@/components/typing-indicator";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
+// Frontend message type without conversationId
+type ChatMessage = Omit<DBChatMessage, "conversationId">;
+
+// Generate or retrieve session ID from localStorage
+function getSessionId(): string {
+  let sessionId = localStorage.getItem("chatSessionId");
+  if (!sessionId) {
+    sessionId = `session_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+    localStorage.setItem("chatSessionId", sessionId);
+  }
+  return sessionId;
+}
+
 export function ChatSection() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
+  const [sessionId] = useState(getSessionId());
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+
+  // Load previous conversation on mount
+  const { data: conversationData } = useQuery({
+    queryKey: ["/api/conversations", sessionId],
+    queryFn: async () => {
+      const response = await fetch(`/api/conversations/${sessionId}`);
+      return response.json();
+    },
+  });
+
+  // Set messages from loaded conversation
+  useEffect(() => {
+    if (conversationData?.messages && conversationData.messages.length > 0) {
+      setMessages(conversationData.messages);
+    }
+  }, [conversationData]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -27,7 +57,8 @@ export function ChatSection() {
   const chatMutation = useMutation({
     mutationFn: async (conversationHistory: ChatMessage[]) => {
       const response = await apiRequest("POST", "/api/chat", { 
-        messages: conversationHistory 
+        messages: conversationHistory,
+        sessionId 
       });
       const data = await response.json();
       return data;

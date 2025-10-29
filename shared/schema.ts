@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { pgTable, text, serial, timestamp, integer, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, boolean, bigint } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 
@@ -30,11 +30,11 @@ export const chatConversations = pgTable("chat_conversations", {
 
 // Chat messages - individual messages in conversations
 export const chatMessages = pgTable("chat_messages", {
-  id: serial("id").primaryKey(),
+  id: text("id").primaryKey(),
   conversationId: integer("conversation_id").notNull().references(() => chatConversations.id, { onDelete: "cascade" }),
   role: text("role").notNull(),
   content: text("content").notNull(),
-  timestamp: timestamp("timestamp").notNull().defaultNow(),
+  timestamp: bigint("timestamp", { mode: "number" }).notNull(),
 });
 
 // Link clicks analytics
@@ -96,7 +96,7 @@ export const chatConversationSchema = createSelectSchema(chatConversations);
 export const insertChatConversationSchema = createInsertSchema(chatConversations).omit({ id: true, createdAt: true, updatedAt: true });
 
 export const chatMessageSchema = createSelectSchema(chatMessages);
-export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({ id: true, timestamp: true });
+export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({ timestamp: true });
 
 export const linkClickSchema = createSelectSchema(linkClicks);
 export const insertLinkClickSchema = createInsertSchema(linkClicks).omit({ id: true, clickedAt: true });

@@ -1,8 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { db } from "./db";
-import { links, customContext, insertCustomContextSchema } from "@shared/schema";
-import { asc, eq } from "drizzle-orm";
+import { links, customContext, insertCustomContextSchema, chatConversations, chatMessages, insertChatMessageSchema } from "@shared/schema";
+import { asc, eq, desc } from "drizzle-orm";
 import { getChatResponse } from "./openai";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -20,7 +20,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/chat - Handle chat messages with conversation history
   app.post("/api/chat", async (req, res) => {
     try {
-      const { messages } = req.body;
+      const { messages, sessionId } = req.body;
       
       if (!messages || !Array.isArray(messages)) {
         return res.status(400).json({ error: "Messages array is required" });
@@ -28,10 +28,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const reply = await getChatResponse(messages);
       
+      // Save conversation if sessionId provided
+      if (sessionId) {
+        try {
+          // Get or create conversation
+          let [conversation] = await db.select().from(chatConversations).where(eq(chatConversations.sessionId, sessionId));
+          
+          if (!conversation) {
+            [conversation] = await db
+              .insert(chatConversations)
+              .values({ sessionId })
+              .returning();
+          } else {
+            // Update conversation timestamp
+            [conversation] = await db
+              .update(chatConversations)
+              .set({ updatedAt: new Date() })
+              .where(eq(chatConversations.id, conversation.id))
+              .returning();
+          }
+          
+          // Save the latest user message and assistant response
+          const latestUserMessage = messages[messages.length - 1];
+          if (latestUserMessage) {
+            await db.insert(chatMessages).values({
+              id: `msg_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+              conversationId: conversation.id,
+              role: latestUserMessage.role,
+              content: latestUserMessage.content,
+              timestamp: Date.now(),
+            });
+          }
+          
+          await db.insert(chatMessages).values({
+            id: `msg_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+            conversationId: conversation.id,
+            role: "assistant",
+            content: reply,
+            timestamp: Date.now(),
+          });
+        } catch (saveError) {
+          console.error("Error saving conversation:", saveError);
+          // Don't fail the request if saving fails
+        }
+      }
+      
       res.json({ reply });
     } catch (error) {
       console.error("Error in chat endpoint:", error);
       res.status(500).json({ error: "Failed to process chat message" });
+    }
+  });
+
+  // GET /api/conversations/:sessionId - Get conversation history by session ID
+  app.get("/api/conversations/:sessionId", async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      
+      const [conversation] = await db.select().from(chatConversations).where(eq(chatConversations.sessionId, sessionId));
+      
+      if (!conversation) {
+        return res.json({ messages: [] });
+      }
+      
+      const messages = await db
+        .select()
+        .from(chatMessages)
+        .where(eq(chatMessages.conversationId, conversation.id))
+        .orderBy(asc(chatMessages.timestamp));
+      
+      res.json({ messages });
+    } catch (error) {
+      console.error("Error fetching conversation:", error);
+      res.status(500).json({ error: "Failed to fetch conversation" });
     }
   });
 
