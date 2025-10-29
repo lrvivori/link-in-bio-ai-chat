@@ -206,12 +206,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/analytics/chat-stats", async (req, res) => {
     try {
       const conversations = await db.select().from(chatConversations);
-      const messages = await db.select().from(chatMessages);
+      const messages = await db.select().from(chatMessages).orderBy(desc(chatMessages.timestamp));
       
       res.json({
         totalConversations: conversations.length,
         totalMessages: messages.length,
         conversations,
+        messages, // Include full message list with timestamps
       });
     } catch (error) {
       console.error("Error fetching chat stats:", error);

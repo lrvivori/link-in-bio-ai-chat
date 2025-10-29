@@ -4,8 +4,9 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { LinkCard } from "@/components/link-card";
 import { ChatSection } from "@/components/chat-section";
 import { Button } from "@/components/ui/button";
-import { Loader2, AlertCircle, RefreshCw } from "lucide-react";
+import { Loader2, AlertCircle, RefreshCw, BarChart3 } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
+import { Link as WouterLink } from "wouter";
 
 export default function Home() {
   const { data: links, isLoading, isError, error } = useQuery<Link[]>({
@@ -43,6 +44,19 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Analytics Button - Fixed in top right */}
+      <WouterLink href="/analytics">
+        <Button
+          variant="outline"
+          size="sm"
+          className="fixed top-4 right-4 z-50 shadow-lg"
+          data-testid="button-analytics"
+        >
+          <BarChart3 className="w-4 h-4 mr-2" />
+          Analytics
+        </Button>
+      </WouterLink>
+
       <main className="max-w-2xl mx-auto px-6 md:px-8 py-12 md:py-16">
         {/* Profile Header */}
         <div className="flex flex-col items-center text-center mb-12">
