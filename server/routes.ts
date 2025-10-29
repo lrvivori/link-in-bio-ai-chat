@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { db } from "./db";
-import { links, customContext, insertCustomContextSchema, chatConversations, chatMessages, insertChatMessageSchema } from "@shared/schema";
+import { links, customContext, insertCustomContextSchema, chatConversations, chatMessages, insertChatMessageSchema, linkClicks } from "@shared/schema";
 import { asc, eq, desc } from "drizzle-orm";
 import { getChatResponse } from "./openai";
 
@@ -163,6 +163,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting context:", error);
       res.status(500).json({ error: "Failed to delete context" });
+    }
+  });
+
+  // POST /api/analytics/link-click - Track link click
+  app.post("/api/analytics/link-click", async (req, res) => {
+    try {
+      const { linkId } = req.body;
+      
+      if (!linkId || typeof linkId !== "number") {
+        return res.status(400).json({ error: "Link ID is required" });
+      }
+
+      const referrer = req.get("referer") || req.get("referrer") || null;
+      const userAgent = req.get("user-agent") || null;
+
+      await db.insert(linkClicks).values({
+        linkId,
+        referrer,
+        userAgent,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error tracking link click:", error);
+      res.status(500).json({ error: "Failed to track click" });
+    }
+  });
+
+  // GET /api/analytics/link-clicks - Get link click analytics
+  app.get("/api/analytics/link-clicks", async (req, res) => {
+    try {
+      const clicks = await db.select().from(linkClicks).orderBy(desc(linkClicks.clickedAt));
+      res.json(clicks);
+    } catch (error) {
+      console.error("Error fetching link clicks:", error);
+      res.status(500).json({ error: "Failed to fetch analytics" });
+    }
+  });
+
+  // GET /api/analytics/chat-stats - Get chat interaction statistics
+  app.get("/api/analytics/chat-stats", async (req, res) => {
+    try {
+      const conversations = await db.select().from(chatConversations);
+      const messages = await db.select().from(chatMessages);
+      
+      res.json({
+        totalConversations: conversations.length,
+        totalMessages: messages.length,
+        conversations,
+      });
+    } catch (error) {
+      console.error("Error fetching chat stats:", error);
+      res.status(500).json({ error: "Failed to fetch chat statistics" });
     }
   });
 

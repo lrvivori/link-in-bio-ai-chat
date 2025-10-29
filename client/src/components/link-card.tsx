@@ -1,6 +1,7 @@
 import { type Link } from "@shared/schema";
 import { Card } from "@/components/ui/card";
 import { ExternalLink } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
 
 interface LinkCardProps {
   link: Link;
@@ -8,11 +9,24 @@ interface LinkCardProps {
 }
 
 export function LinkCard({ link, index }: LinkCardProps) {
+  const handleClick = async () => {
+    try {
+      // Track link click analytics
+      await apiRequest("POST", "/api/analytics/link-click", {
+        linkId: link.id,
+      });
+    } catch (error) {
+      // Silently fail - don't block navigation
+      console.error("Failed to track click:", error);
+    }
+  };
+
   return (
     <a 
       href={link.url}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={handleClick}
       className="block transition-all duration-200 ease-out hover:scale-[1.02]"
       data-testid={`link-card-${index}`}
     >
